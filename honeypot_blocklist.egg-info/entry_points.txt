@@ -1,2 +1,0 @@
-[console_scripts]
-honeypot-feed = tools.cli:main
