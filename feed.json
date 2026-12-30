@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T16:25:38+08:00",
+  "generated_at": "2026-12-30T16:26:51+08:00",
   "window_hours": 24,
   "criteria": {
     "min_hits": 3,
@@ -143,7 +143,7 @@
       "services": [
         "ESXi系统蜜罐"
       ],
-      "country": "中国-香港",
+      "country": "中国香港",
       "first_seen": 1798577786,
       "last_seen": 1798577797,
       "tier": "high"
@@ -1011,7 +1011,7 @@
       "services": [
         "Tomcat蜜罐"
       ],
-      "country": "中国-香港",
+      "country": "中国香港",
       "first_seen": 1798606874,
       "last_seen": 1798606874,
       "tier": "extended"
