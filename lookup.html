@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IP 自查工具 · HFish 威胁情报</title>
+<style>
+  :root {
+    --bg: #f7f8fa; --surface: #ffffff; --text: #1f2328; --muted: #636c76;
+    --border: #e3e7ec; --accent: #185fa5; --accent-soft: #e6f1fb;
+    --danger: #a32d2d; --danger-soft: #fcebeb; --teal: #0f6e56; --teal-soft: #e1f5ee;
+    --amber: #854f0b; --amber-soft: #faeeda;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px; line-height: 1.6; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 28px 20px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+    gap: 12px; margin-bottom: 22px; }
+  h1 { font-size: 24px; font-weight: 600; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .nav { display: flex; gap: 10px; }
+  .nav a { text-decoration: none; color: var(--accent); font-size: 13px;
+    padding: 5px 12px; border: 1px solid #b5d4f4; background: var(--accent-soft); border-radius: 8px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 18px 20px; margin-bottom: 16px; }
+  label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 8px; }
+  textarea { width: 100%; min-height: 78px; resize: vertical; padding: 10px 12px;
+    border: 1px solid var(--border); border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 13px; background: var(--surface); color: var(--text); }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+  button { padding: 8px 18px; border-radius: 8px; border: 1px solid var(--accent);
+    background: var(--accent); color: #fff; font-size: 13px; cursor: pointer; }
+  button:hover { opacity: 0.9; }
+  button.ghost { background: transparent; color: var(--accent); }
+  .summary { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .tag { padding: 3px 10px; border-radius: 6px; font-size: 12px; }
+  .tag.hi { background: var(--danger-soft); color: var(--danger); }
+  .tag.ext { background: var(--amber-soft); color: var(--amber); }
+  .tag.clean { background: var(--teal-soft); color: var(--teal); }
+  .tag.bad { background: #f1f3f5; color: var(--muted); }
+  .result { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
+  .result.hi { border-left: 3px solid var(--danger); }
+  .result.ext { border-left: 3px solid var(--amber); }
+  .result.clean { border-left: 3px solid var(--teal); }
+  .result.bad { border-left: 3px solid #b4b2a9; }
+  .result .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .result code { font-size: 15px; font-weight: 600; }
+  .detail { margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .detail b { color: var(--text); font-weight: 500; }
+  .empty { color: var(--muted); text-align: center; padding: 20px 0; }
+  footer { color: var(--muted); font-size: 12px; margin-top: 24px; border-top: 1px solid var(--border); padding-top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>IP 自查工具</h1>
+      <div class="sub" id="meta">正在加载情报数据…</div>
+    </div>
+    <div class="nav">
+      <a href="./">返回看板</a>
+      <a href="statistics.md">统计报告</a>
+    </div>
+  </header>
+
+  <div class="card">
+    <label for="input">输入 IPv4 地址（支持换行、空格或逗号分隔，可一次查多个）</label>
+    <textarea id="input" placeholder="例如：117.72.147.15"></textarea>
+    <div class="bar">
+      <button id="go">查询</button>
+      <button id="sample" class="ghost">填入示例 IP</button>
+      <button id="clear" class="ghost">清空</button>
+    </div>
+  </div>
+
+  <div id="summary" class="summary"></div>
+  <div id="results"></div>
+
+  <footer>
+    比对源：<code>ip_list.txt</code>（高置信，hits ≥ 3 或命中端口 ≥ 2）与 <code>ip_list_extended.txt</code>（24h 宽口径）。
+    未命中不代表绝对安全，名单为滚动 24 小时窗口，且可能存在误报或漏报。
+  </footer>
+</div>
+
+<script>
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtTime = ts => {
+  if (!ts) return "-";
+  return new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hour12: false
+  }).format(new Date(ts * 1000));
+};
+const isValidIPv4 = s => {
+  const p = s.split(".");
+  if (p.length !== 4) return false;
+  return p.every(x => /^\d{1,3}$/.test(x) && Number(x) <= 255 && (x === "0" || !x.startsWith("0")));
+};
+
+let index = new Map();
+
+function lookup(raw) {
+  const ip = raw.trim();
+  if (!isValidIPv4(ip)) return { ip, status: "bad", reason: "不是合法的 IPv4 地址" };
+  const r = index.get(ip);
+  if (!r) return { ip, status: "clean", reason: "未在 24h 情报名单中命中" };
+  return { ip, status: r.tier === "high" ? "hi" : "ext", record: r };
+}
+
+function run() {
+  const raw = document.getElementById("input").value;
+  const ips = raw.split(/[\s,;，；]+/).map(s => s.trim()).filter(Boolean);
+  const resultsBox = document.getElementById("results");
+  const summaryBox = document.getElementById("summary");
+  if (!ips.length) {
+    summaryBox.innerHTML = "";
+    resultsBox.innerHTML = '<div class="card empty">请输入至少一个 IP 地址</div>';
+    return;
+  }
+
+  const out = ips.map(lookup);
+  const count = s => out.filter(x => x.status === s).length;
+  summaryBox.innerHTML = `
+    <span class="tag hi">高置信 ${count("hi")}</span>
+    <span class="tag ext">宽口径 ${count("ext")}</span>
+    <span class="tag clean">未命中 ${count("clean")}</span>
+    <span class="tag bad">格式无效 ${count("bad")}</span>`;
+
+  const label = { hi: "高置信 · 建议阻断", ext: "宽口径 · 建议观察", clean: "未命中", bad: "无效输入" };
+  resultsBox.innerHTML = out.map(x => {
+    let detail = `<div class="detail">${esc(x.reason)}</div>`;
+    if (x.record) {
+      const r = x.record;
+      detail = `<div class="detail">
+        <b>攻击次数</b> ${r.hits} ·
+        <b>命中端口</b> ${esc((r.ports || []).join(", ") || "-")} ·
+        <b>蜜罐服务</b> ${esc((r.services || []).join(", ") || "-")}<br>
+        <b>来源地区</b> ${esc(r.country || "-")} ·
+        <b>首次出现</b> ${fmtTime(r.first_seen)} ·
+        <b>末次出现</b> ${fmtTime(r.last_seen)}
+      </div>`;
+    }
+    return `<div class="result ${x.status}">
+      <div class="head"><code>${esc(x.ip)}</code><span class="tag ${x.status}">${label[x.status]}</span></div>
+      ${detail}
+    </div>`;
+  }).join("");
+}
+
+fetch("feed.json", { cache: "no-store" })
+  .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(d => {
+    index = new Map((d.records || []).map(r => [r.ip, r]));
+    document.getElementById("meta").textContent =
+      `数据更新于 ${d.generated_at} (UTC+8) · 共收录 ${d.extended_count} 个 IP（高置信 ${d.high_confidence_count} 个）`;
+  })
+  .catch(err => {
+    document.getElementById("meta").textContent = "数据加载失败：" + err.message;
+  });
+
+document.getElementById("go").addEventListener("click", run);
+document.getElementById("input").addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") run();
+});
+document.getElementById("clear").addEventListener("click", () => {
+  document.getElementById("input").value = "";
+  document.getElementById("summary").innerHTML = "";
+  document.getElementById("results").innerHTML = "";
+});
+document.getElementById("sample").addEventListener("click", () => {
+  const first = index.keys().next().value;
+  document.getElementById("input").value = first ? first + "\n1.1.1.1\n999.999.1.1" : "1.1.1.1";
+  run();
+});
+</script>
+</body>
+</html>
