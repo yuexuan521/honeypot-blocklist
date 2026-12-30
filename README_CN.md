@@ -2,6 +2,8 @@
 
 # HFish 蜜罐威胁情报订阅源
 
+> [实时数据看板](statistics.md) — 每 2 小时自动更新
+
 [![Status](https://img.shields.io/badge/Status-Active-brightgreen.svg)](https://github.com/yuexuan521/honeypot-blocklist)
 [![Source](https://img.shields.io/badge/Source-HFish-blue.svg)](https://hfish.net/)
 [![License](https://img.shields.io/badge/License-MIT-orange.svg)](LICENSE)

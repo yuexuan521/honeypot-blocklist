@@ -2,6 +2,8 @@
 
 # HFish Honeypot Threat Feed
 
+> [Live Statistics Dashboard](statistics.md) — auto-updated every 2 hours
+
 [![Status](https://img.shields.io/badge/Status-Active-brightgreen.svg)](https://github.com/yuexuan521/honeypot-blocklist)
 [![Source](https://img.shields.io/badge/Source-HFish-blue.svg)](https://hfish.net/)
 [![License](https://img.shields.io/badge/License-MIT-orange.svg)](LICENSE)
