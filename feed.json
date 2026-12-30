@@ -1,13 +1,29 @@
 {
-  "generated_at": "2026-12-30T16:26:51+08:00",
+  "generated_at": "2026-12-30T18:05:30+08:00",
   "window_hours": 24,
   "criteria": {
     "min_hits": 3,
     "min_ports": 2
   },
-  "high_confidence_count": 40,
-  "extended_count": 154,
+  "high_confidence_count": 43,
+  "extended_count": 159,
   "records": [
+    {
+      "ip": "80.94.95.40",
+      "hits": 300,
+      "ports": [
+        "80",
+        "8080"
+      ],
+      "services": [
+        "Tomcat蜜罐",
+        "海康摄像头蜜罐"
+      ],
+      "country": "德国",
+      "first_seen": 1798619937,
+      "last_seen": 1798619938,
+      "tier": "high"
+    },
     {
       "ip": "117.72.147.15",
       "hits": 106,
@@ -118,6 +134,20 @@
       "country": "美国",
       "first_seen": 1798554767,
       "last_seen": 1798554781,
+      "tier": "high"
+    },
+    {
+      "ip": "35.210.200.212",
+      "hits": 13,
+      "ports": [
+        "9000"
+      ],
+      "services": [
+        "Coremail蜜罐"
+      ],
+      "country": "比利时",
+      "first_seen": 1798624635,
+      "last_seen": 1798624662,
       "tier": "high"
     },
     {
@@ -521,6 +551,20 @@
       "tier": "high"
     },
     {
+      "ip": "43.248.140.137",
+      "hits": 3,
+      "ports": [
+        "80"
+      ],
+      "services": [
+        "Tomcat蜜罐"
+      ],
+      "country": "中国-江苏-常州",
+      "first_seen": 1798623793,
+      "last_seen": 1798623793,
+      "tier": "high"
+    },
+    {
       "ip": "45.194.92.177",
       "hits": 3,
       "ports": [
@@ -574,6 +618,20 @@
       "country": "中国-浙江-杭州",
       "first_seen": 1798540071,
       "last_seen": 1798540071,
+      "tier": "extended"
+    },
+    {
+      "ip": "118.195.244.61",
+      "hits": 2,
+      "ports": [
+        "80"
+      ],
+      "services": [
+        "Tomcat蜜罐"
+      ],
+      "country": "中国",
+      "first_seen": 1798623838,
+      "last_seen": 1798623841,
       "tier": "extended"
     },
     {
@@ -644,20 +702,6 @@
       "country": "美国",
       "first_seen": 1798566666,
       "last_seen": 1798566667,
-      "tier": "extended"
-    },
-    {
-      "ip": "164.92.211.98",
-      "hits": 2,
-      "ports": [
-        "8080"
-      ],
-      "services": [
-        "海康摄像头蜜罐"
-      ],
-      "country": "美国",
-      "first_seen": 1798533921,
-      "last_seen": 1798533927,
       "tier": "extended"
     },
     {
@@ -777,6 +821,20 @@
       "tier": "high"
     },
     {
+      "ip": "45.194.92.126",
+      "hits": 2,
+      "ports": [
+        "80"
+      ],
+      "services": [
+        "Tomcat蜜罐"
+      ],
+      "country": "南非",
+      "first_seen": 1798621302,
+      "last_seen": 1798623805,
+      "tier": "extended"
+    },
+    {
       "ip": "45.194.92.238",
       "hits": 2,
       "ports": [
@@ -821,17 +879,17 @@
       "tier": "extended"
     },
     {
-      "ip": "65.49.20.67",
+      "ip": "66.132.195.162",
       "hits": 2,
       "ports": [
-        "9000"
+        "9200"
       ],
       "services": [
-        "Coremail蜜罐"
+        "Elasticsearch蜜罐"
       ],
       "country": "美国",
-      "first_seen": 1798538530,
-      "last_seen": 1798538550,
+      "first_seen": 1798621036,
+      "last_seen": 1798621042,
       "tier": "extended"
     },
     {
@@ -863,17 +921,17 @@
       "tier": "extended"
     },
     {
-      "ip": "94.102.56.99",
+      "ip": "92.118.39.36",
       "hits": 2,
       "ports": [
-        "80"
+        "8080"
       ],
       "services": [
-        "Tomcat蜜罐"
+        "海康摄像头蜜罐"
       ],
-      "country": "荷兰",
-      "first_seen": 1798538554,
-      "last_seen": 1798538554,
+      "country": "瑞士",
+      "first_seen": 1798624680,
+      "last_seen": 1798624680,
       "tier": "extended"
     },
     {
@@ -905,6 +963,20 @@
       "tier": "extended"
     },
     {
+      "ip": "103.225.197.244",
+      "hits": 1,
+      "ports": [
+        "9000"
+      ],
+      "services": [
+        "Coremail蜜罐"
+      ],
+      "country": "中国香港",
+      "first_seen": 1798624341,
+      "last_seen": 1798624341,
+      "tier": "extended"
+    },
+    {
       "ip": "104.233.0.42",
       "hits": 1,
       "ports": [
@@ -930,34 +1002,6 @@
       "country": "中国-山东-济宁",
       "first_seen": 1798587560,
       "last_seen": 1798587560,
-      "tier": "extended"
-    },
-    {
-      "ip": "113.25.151.125",
-      "hits": 1,
-      "ports": [
-        "9200"
-      ],
-      "services": [
-        "Elasticsearch蜜罐"
-      ],
-      "country": "中国-山西-晋中",
-      "first_seen": 1798534874,
-      "last_seen": 1798534874,
-      "tier": "extended"
-    },
-    {
-      "ip": "121.40.45.152",
-      "hits": 1,
-      "ports": [
-        "9200"
-      ],
-      "services": [
-        "Elasticsearch蜜罐"
-      ],
-      "country": "中国-浙江-杭州",
-      "first_seen": 1798534915,
-      "last_seen": 1798534915,
       "tier": "extended"
     },
     {
@@ -1084,6 +1128,20 @@
       "country": "中国-贵州-贵阳",
       "first_seen": 1798541186,
       "last_seen": 1798541186,
+      "tier": "extended"
+    },
+    {
+      "ip": "141.11.154.106",
+      "hits": 1,
+      "ports": [
+        "8080"
+      ],
+      "services": [
+        "海康摄像头蜜罐"
+      ],
+      "country": "英国",
+      "first_seen": 1798624540,
+      "last_seen": 1798624540,
       "tier": "extended"
     },
     {
@@ -1434,6 +1492,34 @@
       "country": "中国-河南-郑州",
       "first_seen": 1798601641,
       "last_seen": 1798601641,
+      "tier": "extended"
+    },
+    {
+      "ip": "183.204.62.118",
+      "hits": 1,
+      "ports": [
+        "80"
+      ],
+      "services": [
+        "Tomcat蜜罐"
+      ],
+      "country": "中国-河南-开封",
+      "first_seen": 1798623823,
+      "last_seen": 1798623823,
+      "tier": "extended"
+    },
+    {
+      "ip": "183.204.62.119",
+      "hits": 1,
+      "ports": [
+        "80"
+      ],
+      "services": [
+        "Tomcat蜜罐"
+      ],
+      "country": "中国-河南-开封",
+      "first_seen": 1798623823,
+      "last_seen": 1798623823,
       "tier": "extended"
     },
     {
@@ -1871,7 +1957,7 @@
       "tier": "extended"
     },
     {
-      "ip": "43.135.145.73",
+      "ip": "43.156.79.172",
       "hits": 1,
       "ports": [
         "80"
@@ -1880,8 +1966,8 @@
         "Tomcat蜜罐"
       ],
       "country": "日本",
-      "first_seen": 1798535264,
-      "last_seen": 1798535264,
+      "first_seen": 1798623628,
+      "last_seen": 1798623628,
       "tier": "extended"
     },
     {
@@ -2109,20 +2195,6 @@
       "tier": "extended"
     },
     {
-      "ip": "80.82.65.153",
-      "hits": 1,
-      "ports": [
-        "6379"
-      ],
-      "services": [
-        "Redis蜜罐"
-      ],
-      "country": "荷兰",
-      "first_seen": 1798534313,
-      "last_seen": 1798534313,
-      "tier": "extended"
-    },
-    {
       "ip": "85.217.149.41",
       "hits": 1,
       "ports": [
@@ -2165,17 +2237,17 @@
       "tier": "extended"
     },
     {
-      "ip": "89.248.172.33",
+      "ip": "87.236.176.55",
       "hits": 1,
       "ports": [
-        "6379"
+        "9000"
       ],
       "services": [
-        "Redis蜜罐"
+        "Coremail蜜罐"
       ],
-      "country": "荷兰",
-      "first_seen": 1798534332,
-      "last_seen": 1798534332,
+      "country": "比利时",
+      "first_seen": 1798621059,
+      "last_seen": 1798621059,
       "tier": "extended"
     },
     {
