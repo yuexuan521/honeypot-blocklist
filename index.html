@@ -22,7 +22,7 @@
   .sub { color: var(--muted); font-size: 13px; }
   .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px;
     background: var(--teal-soft); color: var(--teal); border: 1px solid #b7e3d1; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
   .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
   .kpi .label { color: var(--muted); font-size: 12px; }
   .kpi .value { font-size: 28px; font-weight: 600; line-height: 1.25; margin-top: 4px; }
@@ -138,7 +138,7 @@ function hBar(container, items, highlight) {
 function vBar(container, items) {
   if (!items.length) { container.innerHTML = '<div class="empty">暂无数据</div>'; return; }
   const max = Math.max(...items.map(i => i.value), 1);
-  const width = 560, height = 190, padL = 30, padB = 34, padT = 10;
+  const width = 560, height = 200, padL = 30, padB = 34, padT = 22;
   const usable = width - padL - 10, slot = usable / items.length;
   const barW = Math.min(52, slot * 0.62), maxH = height - padB - padT;
   let s = `<svg viewBox="0 0 ${width} ${height}" role="img">`;
