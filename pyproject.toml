@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=61", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "honeypot-blocklist"
-version = "1.0.0"
+version = "1.1.0"
 description = "HFish-based honeypot threat feed tools and integrations"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -28,8 +28,14 @@ dependencies = [
 [project.scripts]
 honeypot-feed = "tools.cli:main"
 
-[tool.setuptools]
-py-modules = []
+[project.urls]
+Homepage = "https://yuexuan.cv/honeypot-blocklist/"
+Dashboard = "https://yuexuan.cv/honeypot-blocklist/"
+Repository = "https://github.com/yuexuan521/honeypot-blocklist"
+Feed = "https://yuexuan.cv/honeypot-blocklist/ip_list.txt"
+
+[tool.setuptools.packages.find]
+include = ["tools*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

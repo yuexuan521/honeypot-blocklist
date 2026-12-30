@@ -33,9 +33,10 @@
 
 ## 项目特性
 
-- **24 小时滚动恶意 IP 订阅**
-- **每 2–4 小时自动更新**
-- **纯文本订阅地址，易于集成**
+- **24 小时滚动恶意 IP 订阅，按置信度分级**
+- **每 2 小时自动更新**
+- **纯文本订阅地址 + 结构化 JSON**
+- **在线可视化看板与 IP 自查工具**
 - **内置 Python SDK 与 CLI**
 - **支持 Docker 使用**
 - **提供 Nginx、Linux Firewall、Cloudflare、Palo Alto 集成示例**
@@ -43,13 +44,18 @@
 
 ---
 
-## 订阅地址
+## 数据端点
 
-你可以直接将以下地址接入安全设备、脚本或自动化流程：
+所有端点由仓库根目录通过 GitHub Pages 提供（自定义域名 `yuexuan.cv`）。旧地址 `yuexuan521.github.io/honeypot-blocklist/...` 会自动 301 跳转至此。
 
 | 格式 | 地址 | 适用场景 |
 |---|---|---|
-| TXT | `https://yuexuan521.github.io/honeypot-blocklist/ip_list.txt` | 防火墙 EDL、Linux IPSet、WAF、SIEM 情报增强 |
+| TXT（高置信） | `https://yuexuan.cv/honeypot-blocklist/ip_list.txt` | 防火墙 EDL、Linux IPSet、WAF 直接阻断 |
+| TXT（宽口径） | `https://yuexuan.cv/honeypot-blocklist/ip_list_extended.txt` | SIEM 富化、关联分析、观察名单 |
+| JSON | `https://yuexuan.cv/honeypot-blocklist/feed.json` | 结构化明细：次数、端口、服务、地区、时间 |
+| 可视化看板 | `https://yuexuan.cv/honeypot-blocklist/` | 趋势图与攻击概览 |
+| IP 自查 | `https://yuexuan.cv/honeypot-blocklist/lookup.html` | 查询某个 IP 是否命中及命中详情 |
+| Markdown 报告 | `https://yuexuan.cv/honeypot-blocklist/statistics.md` | 自动生成的数据报表 |
 
 ---
 
@@ -60,10 +66,12 @@
 | 数据来源 | HFish Honeypot (V3+) |
 | 观测范围 | 公网环境 |
 | 包含行为 | SSH/RDP 暴力破解、Web 扫描/漏洞利用、未授权服务探测 |
-| 时间窗口 | 最近 24 小时 |
-| 更新频率 | 每 2–4 小时 |
-| 数据处理 | 自动清洗与基础白名单过滤 |
-| 常见排除对象 | GoogleBot、BingBot、GitHub 服务、Cloudflare 等已知合法基础设施（在适用情况下） |
+| 时间窗口 | 最近 24 小时（滚动） |
+| 更新频率 | 每 2 小时 |
+| 高置信分级标准 | 24h 内 `攻击次数 ≥ 3` 或 `命中端口 ≥ 2` |
+| 分级产物 | `ip_list.txt`（高置信，可直接阻断）/ `ip_list_extended.txt`（全量宽口径） |
+| 数据处理 | 本地 + GitHub + Cloudflare 白名单（带缓存兜底），排除私网/保留地址 |
+| 常见排除对象 | GitHub 服务、Cloudflare、BingBot、GoogleBot 等已知合法基础设施（网络可达时） |
 
 ---
 
@@ -99,8 +107,8 @@
 ### Linux IPSet + iptables
 
 ```bash
-# 1) 下载最新订阅源
-wget -O /tmp/blacklist.txt https://yuexuan521.github.io/honeypot-blocklist/ip_list.txt
+# 1) 下载最新高置信订阅源
+wget -O /tmp/blacklist.txt https://yuexuan.cv/honeypot-blocklist/ip_list.txt
 
 # 2) 创建 IPSet
 ipset create honeypot_blacklist hash:ip hashsize 4096
@@ -118,33 +126,71 @@ iptables -I INPUT -m set --match-set honeypot_blacklist src -j DROP
 
 ## 开发者使用方式
 
+### HTTP / curl（零依赖）
+
+```bash
+# 高置信阻断名单（每行一个 IP，# 为注释）
+curl -fsSL https://yuexuan.cv/honeypot-blocklist/ip_list.txt
+
+# 宽口径名单（24h 全部观测 IP）
+curl -fsSL https://yuexuan.cv/honeypot-blocklist/ip_list_extended.txt
+
+# 结构化 JSON（含每个 IP 的攻击证据）
+curl -fsSL https://yuexuan.cv/honeypot-blocklist/feed.json | jq '.high_confidence_count, .records[0]'
+
+# 订阅源元信息
+curl -fsSL https://yuexuan.cv/honeypot-blocklist/feed.json | jq '{generated_at, window_hours, criteria, high_confidence_count, extended_count}'
+```
+
+`feed.json` 中每条记录包含：`ip`、`hits`（攻击次数）、`ports`、`services`、`country`、`first_seen`、`last_seen`、`tier`（`high` 或 `extended`）。时间戳为 Unix 秒。
+
 ### Python SDK
+
+```bash
+pip install .
+```
 
 ```python
 from tools.client import ThreatFeedClient
 
-feed = ThreatFeedClient()
+feed = ThreatFeedClient()  # 默认 tier="high"
 feed.fetch_data()
 
+# 布尔判断（兼容旧版 API）
 if feed.is_malicious("1.2.3.4"):
     print("建议封禁该 IP")
-else:
-    print("该 IP 当前未命中订阅源")
+
+# 宽口径名单
+ext = ThreatFeedClient(tier="extended")
+ext.fetch_data()
+
+# 查询单个 IP 的结构化详情
+info = feed.lookup("117.72.147.15")
+# {"ip": ..., "listed": True, "tier": "high", "hits": 106,
+#  "ports": ["8080", "9000"], "services": [...], "country": ..., ...}
+
+# 获取订阅源统计
+print(feed.get_stats())
 ```
 
 ### CLI
 
 ```bash
-# 更新本地数据
+# 下载最新高置信名单
 python3 tools/cli.py --update
 
-# 检查某个 IP 是否在订阅源中
+# 检查某个 IP（命中返回退出码 1，未命中返回 0）
 python3 tools/cli.py --check 1.2.3.4
+python3 tools/cli.py --check 1.2.3.4 --tier extended
 
-# 导出为 JSON
+# 查询结构化详情
+python3 tools/cli.py --lookup 117.72.147.15
+
+# 查看订阅源统计
+python3 tools/cli.py --stats
+
+# 导出为 JSON / TXT
 python3 tools/cli.py --export json
-
-# 导出为 TXT
 python3 tools/cli.py --export txt
 ```
 
@@ -176,8 +222,8 @@ docker run --rm hfish-feed --check 1.1.1.1
 
 相关工具包括：
 
-- `tools/generate_feed.py`
-- `tools/update_feed.sh`
+- `tools/generate_feed.py`、`tools/update_feed.sh`（参考实现）
+- 本仓库发布的实时数据由采集服务器生成后推送至 `main` 分支根目录
 
 参考文章：
 
@@ -191,9 +237,14 @@ docker run --rm hfish-feed --check 1.1.1.1
 .
 ├── .github/workflows/       # 数据质量检查与自动化流程
 ├── integrations/            # 各平台集成示例
-├── tools/                   # 生成工具、客户端 SDK、CLI、更新脚本
-├── tests/                   # 测试代码
-├── ip_list.txt              # 发布的威胁情报订阅源
+├── tools/                   # 客户端 SDK、CLI、参考生成脚本
+├── tests/                   # 校验脚本
+├── index.html               # 在线可视化看板（GitHub Pages）
+├── lookup.html              # 在线 IP 自查工具
+├── ip_list.txt              # 高置信威胁情报订阅源
+├── ip_list_extended.txt     # 24h 宽口径订阅源
+├── feed.json                # 结构化攻击证据明细
+├── statistics.md            # 自动生成的统计报告
 └── README*.md               # 多语言文档
 ```
 

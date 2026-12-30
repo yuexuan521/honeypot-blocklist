@@ -32,23 +32,28 @@ Internet-facing honeypots observe a large volume of brute-force attempts, exploi
 
 ## What you get
 
-- **24-hour rolling malicious IP feed**
-- **Automatic refresh every 2–4 hours**
-- **Plain-text subscription URL**
-- **Python SDK and CLI**
-- **Docker support**
+- **24-hour rolling malicious IP feed, tiered by confidence**
+- **Automatic refresh every 2 hours**
+- **Plain-text subscription URLs + structured JSON**
+- **Live dashboard & online IP lookup tool**
+- **Python SDK, CLI, and Docker support**
 - **Reference integrations** for Nginx, Linux firewall, Cloudflare, and Palo Alto
 - **MIT-licensed open-source tooling**
 
 ---
 
-## Threat feed URL
+## Endpoints
 
-Use this URL directly in supported security products and scripts:
+All endpoints are served from the repository root via GitHub Pages (custom domain `yuexuan.cv`). The legacy `yuexuan521.github.io/honeypot-blocklist/...` URLs redirect here automatically.
 
-| Format | URL                                                          | Recommended use                                 |
-| ------ | ------------------------------------------------------------ | ----------------------------------------------- |
-| TXT    | `https://yuexuan521.github.io/honeypot-blocklist/ip_list.txt` | Firewall EDL, Linux IPSet, WAF, SIEM enrichment |
+| Format | URL | Recommended use |
+| ------ | --- | --------------- |
+| TXT (high confidence) | `https://yuexuan.cv/honeypot-blocklist/ip_list.txt` | Firewall EDL, IPSet, WAF deny rules |
+| TXT (extended) | `https://yuexuan.cv/honeypot-blocklist/ip_list_extended.txt` | SIEM enrichment, correlation, watchlists |
+| JSON | `https://yuexuan.cv/honeypot-blocklist/feed.json` | Structured per-IP hits, ports, services, country, timestamps |
+| Dashboard | `https://yuexuan.cv/honeypot-blocklist/` | Visual overview & trends |
+| IP lookup | `https://yuexuan.cv/honeypot-blocklist/lookup.html` | Check whether an IP is listed |
+| Markdown report | `https://yuexuan.cv/honeypot-blocklist/statistics.md` | Machine- and human-readable summary |
 
 ---
 
@@ -59,10 +64,12 @@ Use this URL directly in supported security products and scripts:
 | Source             | HFish Honeypot (V3+)                                         |
 | Observation scope  | Public Internet                                              |
 | Included activity  | SSH/RDP brute-force, web exploitation/scanning, unauthorized service probing |
-| Time window        | Last 24 hours                                                |
-| Update cadence     | Every 2–4 hours                                              |
-| Filtering          | Automatic cleanup and basic whitelisting                     |
-| Typical exclusions | Known legitimate infrastructure such as GoogleBot, BingBot, GitHub services, and Cloudflare where applicable |
+| Time window        | Last 24 hours (rolling)                                      |
+| Update cadence     | Every 2 hours                                                |
+| High-confidence criteria | `hits >= 3` or `distinct_ports >= 2` in 24h               |
+| Tiers              | `ip_list.txt` (high, for direct blocking) / `ip_list_extended.txt` (all observed IPs) |
+| Filtering          | Local + GitHub + Cloudflare whitelists with cache fallback; private/reserved IPs excluded |
+| Typical exclusions | Known legitimate infrastructure such as GitHub services, Cloudflare, BingBot, GoogleBot (where reachable) |
 
 ---
 
@@ -84,8 +91,8 @@ That said, no automated threat feed is perfect. Shared hosting, NAT gateways, co
 ### Linux IPSet + iptables
 
 ```bash
-# 1) Download the latest feed
-wget -O /tmp/blacklist.txt https://yuexuan521.github.io/honeypot-blocklist/ip_list.txt
+# 1) Download the latest high-confidence feed
+wget -O /tmp/blacklist.txt https://yuexuan.cv/honeypot-blocklist/ip_list.txt
 
 # 2) Create an IP set
 ipset create honeypot_blacklist hash:ip hashsize 4096
@@ -104,33 +111,71 @@ iptables -I INPUT -m set --match-set honeypot_blacklist src -j DROP
 
 ## Developer usage
 
+### HTTP / curl (no dependencies)
+
+```bash
+# High-confidence blocklist (one IP per line, '#' comments)
+curl -fsSL https://yuexuan.cv/honeypot-blocklist/ip_list.txt
+
+# Extended list (all observed IPs in the last 24h)
+curl -fsSL https://yuexuan.cv/honeypot-blocklist/ip_list_extended.txt
+
+# Structured JSON with per-IP evidence
+curl -fsSL https://yuexuan.cv/honeypot-blocklist/feed.json | jq '.high_confidence_count, .records[0]'
+
+# Feed metadata
+curl -fsSL https://yuexuan.cv/honeypot-blocklist/feed.json | jq '{generated_at, window_hours, criteria, high_confidence_count, extended_count}'
+```
+
+`feed.json` record fields: `ip`, `hits`, `ports`, `services`, `country`, `first_seen`, `last_seen`, `tier` (`"high"` or `"extended"`). Unix timestamps are in seconds.
+
 ### Python SDK
+
+```bash
+pip install .
+```
 
 ```python
 from tools.client import ThreatFeedClient
 
-feed = ThreatFeedClient()
+feed = ThreatFeedClient()  # defaults to tier="high"
 feed.fetch_data()
 
+# Simple boolean check (backward-compatible)
 if feed.is_malicious("1.2.3.4"):
     print("Block this IP")
-else:
-    print("IP not currently listed")
-````
+
+# Extended tier
+ext = ThreatFeedClient(tier="extended")
+ext.fetch_data()
+
+# Structured lookup with attack evidence
+info = feed.lookup("117.72.147.15")
+# {"ip": ..., "listed": True, "tier": "high", "hits": 106,
+#  "ports": ["8080", "9000"], "services": [...], "country": ..., ...}
+
+# Feed summary
+print(feed.get_stats())
+```
 
 ### CLI
 
 ```bash
-# Download the latest feed
+# Download the latest high-confidence feed
 python3 tools/cli.py --update
 
-# Check a single IP
+# Check a single IP (exit code 1 if listed, 0 otherwise)
 python3 tools/cli.py --check 1.2.3.4
+python3 tools/cli.py --check 1.2.3.4 --tier extended
 
-# Export as JSON
+# Structured lookup
+python3 tools/cli.py --lookup 117.72.147.15
+
+# Feed metadata
+python3 tools/cli.py --stats
+
+# Export as JSON / TXT
 python3 tools/cli.py --export json
-
-# Export as TXT
 python3 tools/cli.py --export txt
 ```
 
@@ -162,8 +207,8 @@ If you run your own HFish deployment, you can reuse this project to generate a p
 
 Relevant tooling:
 
-- `tools/generate_feed.py`
-- `tools/update_feed.sh`
+- `tools/generate_feed.py` and `tools/update_feed.sh` (reference implementation for HFish API)
+- Production data on this repository is generated by the collector server and published to the root of `main`.
 
 Reference article:
 
@@ -177,9 +222,14 @@ Reference article:
 .
 ├── .github/workflows/       # data quality / automation
 ├── integrations/            # platform-specific integration examples
-├── tools/                   # generator, client SDK, CLI, update scripts
-├── tests/                   # tests
-├── ip_list.txt              # published threat feed
+├── tools/                   # client SDK, CLI, reference generator
+├── tests/                   # validation scripts
+├── index.html               # live dashboard (GitHub Pages)
+├── lookup.html              # online IP lookup tool
+├── ip_list.txt              # high-confidence threat feed
+├── ip_list_extended.txt     # extended 24h threat feed
+├── feed.json                # structured per-IP attack evidence
+├── statistics.md            # auto-generated Markdown dashboard
 └── README*.md               # multilingual documentation
 ```
 
@@ -257,13 +307,18 @@ Please open an Issue first for larger changes so design and scope can be discuss
 
 ## Roadmap
 
+Already delivered:
+
+- tiered feeds (high confidence / extended) with hit-count and port thresholds
+- richer metadata feed format (`feed.json`)
+- stricter whitelisting with cache fallback
+- live dashboard, Markdown statistics report, and online IP lookup tool
+
 Planned or desirable future improvements:
 
-- richer metadata feed formats
-- stricter false-positive suppression
 - additional firewall / SIEM integrations
 - better testing coverage
-- feed statistics and transparency reporting
+- historical trend archive
 
 ------
 
