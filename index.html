@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HFish 威胁情报看板</title>
+<style>
+  :root {
+    --bg: #f7f8fa; --surface: #ffffff; --text: #1f2328; --muted: #636c76;
+    --border: #e3e7ec; --accent: #185fa5; --accent-soft: #e6f1fb;
+    --danger: #a32d2d; --danger-soft: #fcebeb; --teal: #0f6e56; --teal-soft: #e1f5ee;
+    --amber: #854f0b; --amber-soft: #faeeda;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px; line-height: 1.6; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+    gap: 12px; margin-bottom: 24px; }
+  h1 { font-size: 24px; font-weight: 600; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px;
+    background: var(--teal-soft); color: var(--teal); border: 1px solid #b7e3d1; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  .kpi .label { color: var(--muted); font-size: 12px; }
+  .kpi .value { font-size: 28px; font-weight: 600; line-height: 1.25; margin-top: 4px; }
+  .kpi .hint { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .kpi.hi .value { color: var(--danger); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 14px; margin-bottom: 20px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  .card h2 { font-size: 15px; font-weight: 600; margin: 0 0 14px; }
+  svg { width: 100%; display: block; }
+  .bar-label { fill: var(--muted); font-size: 12px; }
+  .bar-value { fill: var(--text); font-size: 12px; font-weight: 500; }
+  .bar-rect { fill: var(--accent); }
+  .bar-rect.hi { fill: var(--danger); }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  input[type="search"] { padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 13px; width: 240px; background: var(--surface); color: var(--text); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; background: #fafbfc; }
+  td.num, th.num { text-align: right; }
+  code { background: #f1f3f5; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .pill { display: inline-block; padding: 1px 7px; border-radius: 5px; font-size: 11px;
+    background: var(--danger-soft); color: var(--danger); }
+  .pill.ext { background: var(--amber-soft); color: var(--amber); }
+  .links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .links a { text-decoration: none; color: var(--accent); border: 1px solid #b5d4f4;
+    background: var(--accent-soft); padding: 7px 14px; border-radius: 8px; font-size: 13px; }
+  .links a:hover { background: #d3e8fb; }
+  footer { color: var(--muted); font-size: 12px; margin-top: 28px; border-top: 1px solid var(--border); padding-top: 14px; }
+  .empty { color: var(--muted); padding: 20px 0; text-align: center; }
+  @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>HFish 威胁情报看板</h1>
+      <div class="sub" id="meta">正在加载数据…</div>
+    </div>
+    <span class="badge">每 2 小时自动更新</span>
+  </header>
+
+  <div class="kpis" id="kpis"></div>
+  <div class="grid">
+    <div class="card"><h2>攻击频次分布（单 IP / 24h）</h2><div id="chart-hits"></div></div>
+    <div class="card"><h2>热门攻击端口（按命中 IP 数）</h2><div id="chart-ports"></div></div>
+    <div class="card"><h2>蜜罐服务分布</h2><div id="chart-services"></div></div>
+    <div class="card"><h2>来源地区分布</h2><div id="chart-countries"></div></div>
+  </div>
+
+  <div class="card" style="margin-bottom:20px">
+    <div class="toolbar">
+      <h2 style="margin:0">高置信攻击 IP（Top 20）</h2>
+      <input type="search" id="search" placeholder="搜索 IP / 端口 / 服务 / 地区">
+    </div>
+    <div style="overflow-x:auto;margin-top:10px">
+      <table>
+        <thead><tr>
+          <th>IP</th><th>级别</th><th class="num">攻击次数</th>
+          <th>命中端口</th><th>蜜罐服务</th><th>来源地区</th><th>末次出现</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>数据产物</h2>
+    <div class="links">
+      <a href="ip_list.txt">ip_list.txt · 高置信阻断名单</a>
+      <a href="ip_list_extended.txt">ip_list_extended.txt · 宽口径名单</a>
+      <a href="feed.json">feed.json · 结构化明细</a>
+      <a href="statistics.md">statistics.md · Markdown 看板</a>
+      <a href="README.md">README · 使用说明</a>
+    </div>
+  </div>
+
+  <footer>
+    数据由 HFish 蜜罐遥测自动生成，分级标准：<code>hits ≥ 3</code> 或 <code>命中端口 ≥ 2</code>（24h 窗口）。
+    共享 NAT、动态 IP 等可能造成误报，生产环境请结合本地策略审慎封禁。
+  </footer>
+</div>
+
+<script>
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtTime = ts => {
+  if (!ts) return "-";
+  return new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hour12: false
+  }).format(new Date(ts * 1000));
+};
+
+function hBar(container, items, highlight) {
+  if (!items.length) { container.innerHTML = '<div class="empty">暂无数据</div>'; return; }
+  const max = Math.max(...items.map(i => i.value), 1);
+  const rowH = 28, labelW = 140, rightW = 46, width = 560;
+  const barMax = width - labelW - rightW;
+  let h = items.length * rowH + 8;
+  let s = `<svg viewBox="0 0 ${width} ${h}" role="img">`;
+  items.forEach((it, idx) => {
+    const y = idx * rowH + 6;
+    const w = Math.max(2, Math.round(it.value / max * barMax));
+    s += `<text class="bar-label" x="0" y="${y + 13}" dominant-baseline="central">${esc(it.label)}</text>`;
+    s += `<rect class="bar-rect${highlight && it.value >= max * 0.5 ? " hi" : ""}" x="${labelW}" y="${y + 3}" width="${w}" height="18" rx="3"/>`;
+    s += `<text class="bar-value" x="${labelW + w + 8}" y="${y + 13}" dominant-baseline="central">${it.value}</text>`;
+  });
+  s += "</svg>";
+  container.innerHTML = s;
+}
+
+function vBar(container, items) {
+  if (!items.length) { container.innerHTML = '<div class="empty">暂无数据</div>'; return; }
+  const max = Math.max(...items.map(i => i.value), 1);
+  const width = 560, height = 190, padL = 30, padB = 34, padT = 10;
+  const usable = width - padL - 10, slot = usable / items.length;
+  const barW = Math.min(52, slot * 0.62), maxH = height - padB - padT;
+  let s = `<svg viewBox="0 0 ${width} ${height}" role="img">`;
+  items.forEach((it, idx) => {
+    const bh = Math.max(2, Math.round(it.value / max * maxH));
+    const x = padL + idx * slot + (slot - barW) / 2;
+    const y = height - padB - bh;
+    s += `<rect class="bar-rect" x="${x}" y="${y}" width="${barW}" height="${bh}" rx="3"/>`;
+    s += `<text class="bar-value" x="${x + barW / 2}" y="${y - 6}" text-anchor="middle">${it.value}</text>`;
+    s += `<text class="bar-label" x="${x + barW / 2}" y="${height - 16}" text-anchor="middle">${esc(it.label)}</text>`;
+  });
+  s += `<line x1="${padL}" y1="${height - padB}" x2="${width - 10}" y2="${height - padB}" stroke="#e3e7ec" stroke-width="1"/>`;
+  s += "</svg>";
+  container.innerHTML = s;
+}
+
+function render(rows, filter) {
+  const tbody = document.getElementById("rows");
+  const q = (filter || "").trim().toLowerCase();
+  const list = rows.filter(r => !q || [r.ip, r.country, ...(r.ports||[]), ...(r.services||[])]
+    .join(" ").toLowerCase().includes(q)).slice(0, 20);
+  if (!list.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">没有匹配的记录</td></tr>'; return; }
+  tbody.innerHTML = list.map(r => `<tr>
+    <td><code>${esc(r.ip)}</code></td>
+    <td><span class="pill${r.tier === "high" ? "" : " ext"}">${r.tier === "high" ? "高置信" : "宽口径"}</span></td>
+    <td class="num">${r.hits}</td>
+    <td>${esc((r.ports || []).join(", ") || "-")}</td>
+    <td>${esc((r.services || []).join(", ") || "-")}</td>
+    <td>${esc(r.country || "-")}</td>
+    <td>${fmtTime(r.last_seen)}</td>
+  </tr>`).join("");
+}
+
+function countBy(records, keyFn) {
+  const m = new Map();
+  records.forEach(r => keyFn(r).forEach(k => {
+    if (k) m.set(k, (m.get(k) || 0) + 1);
+  }));
+  return [...m.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+fetch("feed.json", { cache: "no-store" })
+  .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(d => {
+    const records = d.records || [];
+    const high = records.filter(r => r.tier === "high").length;
+    const ratio = records.length ? (high / records.length * 100).toFixed(1) + "%" : "0%";
+    document.getElementById("meta").textContent =
+      `更新时间 ${d.generated_at} (UTC+8) · 统计窗口 ${d.window_hours} 小时 · 分级阈值 hits ≥ ${d.criteria.min_hits} 或端口 ≥ ${d.criteria.min_ports}`;
+
+    document.getElementById("kpis").innerHTML = [
+      ["高置信 IP", high, "ip_list.txt · 可直接阻断", "hi"],
+      ["宽口径 IP", d.extended_count, "ip_list_extended.txt · SIEM 富化", ""],
+      ["高置信占比", ratio, "相对 24h 全部攻击源", ""],
+      ["结构化记录", records.length, "feed.json · 含端口/服务/地区", ""],
+    ].map(([label, value, hint, cls]) =>
+      `<div class="kpi ${cls}"><div class="label">${label}</div><div class="value">${value}</div><div class="hint">${hint}</div></div>`
+    ).join("");
+
+    const buckets = [["1-2",1,2],["3-5",3,5],["6-10",6,10],["11-20",11,20],[">20",21,1e9]]
+      .map(([label, lo, hi]) => ({label, value: records.filter(r => r.hits >= lo && r.hits <= hi).length}));
+    vBar(document.getElementById("chart-hits"), buckets);
+
+    hBar(document.getElementById("chart-ports"),
+      countBy(records, r => r.ports || []).slice(0, 8).map(([label, value]) => ({label: "端口 " + label, value})));
+    hBar(document.getElementById("chart-services"),
+      countBy(records, r => r.services || []).slice(0, 8).map(([label, value]) => ({label, value})));
+    hBar(document.getElementById("chart-countries"),
+      countBy(records, r => r.country ? [r.country] : []).slice(0, 8).map(([label, value]) => ({label, value})));
+
+    const rows = records.slice().sort((a, b) => b.hits - a.hits);
+    render(rows, "");
+    document.getElementById("search").addEventListener("input", e => render(rows, e.target.value));
+  })
+  .catch(err => {
+    document.getElementById("meta").textContent = "数据加载失败：" + err.message;
+    document.getElementById("kpis").innerHTML = '<div class="empty">无法读取 feed.json，请稍后刷新</div>';
+  });
+</script>
+</body>
+</html>
